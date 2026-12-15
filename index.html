@@ -369,6 +369,7 @@ body.dark .restore-defaults{background:#1b2a4d;color:#9db4ff}
   body{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}
 }
 html,body{overflow-x:hidden!important;max-width:100vw!important}
+#quizSummary h2{display:flex;align-items:center;gap:8px}#quizSummary .ic-l{margin-right:0}#quizSummary .btn{margin-top:10px}
 </style></head>
 <body>
 <header class="header">
@@ -557,6 +558,7 @@ html,body{overflow-x:hidden!important;max-width:100vw!important}
 <div class="single-page-section" id="quiz"><section class="quiz-page"><div class="quiz-box"><div class="quiz-top"><span class="badge">05 • Reflexão</span><span class="quiz-pillar" id="quizPillar"></span></div><div class="progress"><div id="quizBar"></div></div><p id="quizNumber">Pergunta 1 de 8</p><div class="quiz-stage" id="quizStage"><h1 id="question"></h1><div id="answers"></div><div aria-live="polite" class="quiz-feedback" id="quizFeedback"></div><button class="btn" id="quizNext" type="button"></button></div><div id="quizResult"></div><button class="btn restart" id="restart"><i class="fa-solid fa-rotate-right ic-l"></i>Refazer quiz</button></div></section></div>
 <div class="single-page-section" id="progresso"><section class="page-head"><span class="badge">06 • Acompanhamento</span><h1>Seu <span>progresso.</span></h1><p>Veja seus registros de hábitos, dicas e exercícios concluídos neste navegador.</p></section>
 <section class="section"><div class="stats"><div><strong id="days">0</strong><span><i class="fa-solid fa-calendar-days ic-l"></i>dias registrados</span></div><div><strong id="tips">0</strong><span><i class="fa-solid fa-lightbulb ic-l"></i>dicas concluídas</span></div><div><strong id="exercises">0</strong><span><i class="fa-solid fa-person-running ic-l"></i>exercícios concluídos</span></div></div>
+<div class="chart-card" id="quizSummary"></div>
 <div class="chart-card evo-card" id="registroCard"><h2><i class="fa-solid fa-pen-to-square ic-l c-mental"></i>Registro diário</h2>
 <p class="evo-hint">Anote seu dia: o tempo de tela estimado e os hábitos que você cumpriu. Fica salvo neste navegador.</p>
 <div class="evo-form"><label>Data<input type="date" id="evoDate"/></label>
@@ -635,41 +637,50 @@ const modal=document.getElementById("videoModal"),frame=document.getElementById(
 <script>
 (function(){
 const P={mental:{n:"Saúde Mental",i:"fa-brain"},body:{n:"Saúde Corporal",i:"fa-person-running"},social:{n:"Saúde Social",i:"fa-handshake"}};
-const FREQ=["Quase sempre","Às vezes","Raramente"],REV=["Raramente","Às vezes","Frequentemente"];
-// [pilar, pergunta, opções, feedback positivo, dica de atenção]
+const LET=["A","B","C"],HARM=["Quase sempre","Às vezes","Raramente"],HEALTHY=["Raramente","Às vezes","Frequentemente"],ST=["alert","warning","good"];
+// Cada alternativa é um objeto próprio: { letra, texto, pontos, status, feedback }.
+// A = 0 pontos (alert), B = 1 ponto (warning), C = 2 pontos (good). Em perguntas de hábito saudável, o texto de C é "Frequentemente".
+const mk=(pilar,pergunta,textos,fb)=>({pilar,pergunta,opcoes:textos.map((texto,k)=>({letra:LET[k],texto,pontos:k,status:ST[k],feedback:fb[k]}))});
 const Q=[
-["mental","Quando estuda, você alterna entre abas, aplicativos ou o celular antes de terminar a tarefa?",FREQ,"Ótimo! Focar em uma tarefa por vez ajuda a aprender mais rápido e com menos cansaço.","Alternar a todo momento fragmenta a atenção. Teste blocos de 25 a 30 minutos com uma única aba aberta."],
-["mental","Você usa o celular ou outras telas na cama, até a hora de dormir?",FREQ,"Muito bem! Proteger a hora de dormir favorece o descanso e a atenção do dia seguinte.","Telas à noite mantêm a mente em alerta. Tente ficar 30 minutos offline antes de deitar."],
-["mental","Depois de ficar nas redes sociais, você se sente ansioso, irritado ou insatisfeito com a sua vida?",FREQ,"Que bom! Perceber como o conteúdo faz você se sentir ajuda a usar as redes com mais equilíbrio.","Comparações constantes pesam. Reveja quem você segue, silencie o que incomoda e defina horários para as redes."],
-["body","Você sente olhos cansados, secos ou dor de cabeça depois de muito tempo de tela?",FREQ,"Ótimo! Continue fazendo pausas visuais e piscando naturalmente.","Esses podem ser sinais de cansaço visual. Use a regra 20-20-20 e ajuste o brilho. Se persistir, procure um profissional de saúde."],
-["body","Você sente dor ou tensão no pescoço, ombros ou costas ao estudar ou usar o celular?",FREQ,"Muito bem! Manter uma boa postura e variar de posição faz diferença.","Postura curvada sobrecarrega o pescoço. Eleve a tela, apoie as costas e faça alongamentos nas pausas."],
-["body","Você faz pausas ativas, levantando, alongando ou caminhando durante o estudo?",REV,"Excelente! Pausas ativas renovam a energia e a circulação.","Comece com pausas curtas: levante a cada 30 a 50 minutos, alongue-se e beba água."],
-["social","Você usa o celular durante refeições ou conversas com família e amigos?",FREQ,"Ótimo! Dar atenção a quem está com você fortalece os vínculos.","Isso é o phubbing. Combine momentos sem celular em refeições e conversas."],
-["social","Você consegue manter uma conversa inteira sem olhar o celular?",REV,"Muito bem! Presença de verdade é um presente para quem está com você.","Treine aos poucos: guarde o celular na bolsa ou com a tela para baixo em conversas importantes."]
+mk("mental","Quando estuda, você alterna entre abas, aplicativos ou o celular antes de terminar a tarefa?",HARM,["Atenção: alternar abas o tempo todo fragmenta a atenção e aumenta o cansaço mental. Estude em blocos de 25 a 30 minutos com uma única aba aberta.","Bom caminho, mas vale fechar jogos e redes sociais durante o bloco de estudo e deixá-los para o intervalo.","Muito bem! Focar em uma tarefa por vez ajuda a aprender mais e com menos cansaço."]),
+mk("mental","Você usa o celular ou outras telas na cama, até a hora de dormir?",HARM,["Atenção: usar telas na cama prejudica o sono e a atenção no dia seguinte. Tente desconectar-se 30 minutos antes de deitar.","Bom caminho, mas vale criar um horário fixo para desligar as telas à noite.","Muito bem! Proteger a hora de dormir favorece o descanso e a atenção do dia seguinte."]),
+mk("mental","Depois de ficar nas redes sociais, você se sente ansioso, irritado ou insatisfeito com a sua vida?",HARM,["Atenção: sentir-se mal depois das redes é um sinal importante. Revise quem você segue, silencie o que incomoda e defina horários de uso.","Vale observar: anote quais conteúdos causam esse incômodo e reduza a exposição a eles.","Muito bem! Perceber o efeito do conteúdo ajuda a usar as redes com equilíbrio."]),
+mk("body","Você sente olhos cansados, secos ou dor de cabeça depois de muito tempo de tela?",HARM,["Atenção: esses podem ser sinais de cansaço visual. Use a regra 20-20-20, ajuste o brilho e, se persistirem, procure um profissional de saúde.","Bom caminho, mas faça pausas visuais regulares: a cada 20 minutos, olhe ao longe por 20 segundos.","Muito bem! Continue com pausas visuais e boa iluminação."]),
+mk("body","Você sente dor ou tensão no pescoço, ombros ou costas ao estudar ou usar o celular?",HARM,["Atenção: dor frequente pode vir da postura curvada. Eleve a tela, apoie as costas e alongue pescoço e ombros nas pausas. Se persistir, procure um profissional.","Bom caminho, mas vale ajustar a altura da tela e alongar-se durante as pausas.","Muito bem! Boa postura e variar de posição fazem diferença."]),
+mk("body","Você faz pausas ativas, levantando, alongando ou caminhando durante o estudo?",HEALTHY,["Atenção: ficar muito tempo parado cansa o corpo e a mente. Comece levantando e alongando a cada 30 a 50 minutos.","Bom caminho! Tente tornar as pausas regulares, com um lembrete.","Muito bem! Pausas ativas renovam a energia e a circulação."]),
+mk("social","Você usa o celular durante refeições ou conversas com família e amigos?",HARM,["Atenção: isso é o phubbing e pode distanciar quem está com você. Combine momentos sem celular em refeições e conversas.","Bom caminho, mas vale definir refeições sem celular.","Muito bem! Dar atenção a quem está presente fortalece os vínculos."]),
+mk("social","Você consegue manter uma conversa inteira sem olhar o celular?",HEALTHY,["Atenção: treine aos poucos, guardando o celular na bolsa ou com a tela para baixo em conversas importantes.","Bom caminho! Tente ampliar esses momentos sem olhar o aparelho.","Muito bem! Presença de verdade é um presente para quem está com você."])
 ];
-const REC={mental:{t:"Foco e sono",d:"Experimente estudar em blocos de 25 a 30 minutos e criar um tempo offline antes de dormir.",go:"dicas",b:"Ver dicas de foco e sono"},body:{t:"Corpo e pausas",d:"Faça pausas ativas e alongamentos de pescoço e ombros, e use a regra 20-20-20 para os olhos.",go:"exercicios",b:"Ir para Exercícios"},social:{t:"Convivência",d:"Defina zonas sem celular e marque \"momento de convivência\" na sua rotina para criar o hábito.",go:"rotina",b:"Montar minha rotina"}};
+const CLS={good:"good",warning:"mid",alert:"warn"},ICON={good:"fa-circle-check",warning:"fa-lightbulb",alert:"fa-triangle-exclamation"};
+const REC={mental:{t:"Foco e sono",d:"Estude em blocos de 25 a 30 minutos sem alternar abas e crie 30 minutos offline antes de dormir.",go:"dicas",b:"Ver dicas de foco e sono"},body:{t:"Corpo e pausas",d:"Faça pausas ativas, alongue pescoço e ombros e use a regra 20-20-20 para os olhos.",go:"exercicios",b:"Ir para Exercícios"},social:{t:"Convivência",d:"Defina refeições e conversas sem celular e marque \"momento de convivência\" na sua rotina.",go:"rotina",b:"Montar minha rotina"}};
+const KEY="conectbem_quiz";
 const $=id=>document.getElementById(id),stage=$("quizStage"),qEl=$("question"),aEl=$("answers"),bar=$("quizBar"),num=$("quizNumber"),fb=$("quizFeedback"),next=$("quizNext"),pill=$("quizPillar"),res=$("quizResult"),restart=$("restart");
-let i=0,risk,answered=false,moving=false;
-function render(){const [p,t,o]=Q[i];answered=moving=false;num.textContent="Pergunta "+(i+1)+" de "+Q.length;bar.style.width=(i/Q.length*100)+"%";
- pill.className="quiz-pillar qp-"+p;pill.innerHTML='<i class="fa-solid '+P[p].i+' ic-l"></i>'+P[p].n;qEl.textContent=t;aEl.innerHTML="";fb.className="quiz-feedback";fb.innerHTML="";next.classList.remove("show");
- o.forEach((txt,k)=>{const b=document.createElement("button");b.type="button";b.className="answer";const m=document.createElement("span");m.className="mark";m.textContent="ABC"[k];const s=document.createElement("span");s.textContent=txt;b.append(m,s);b.onclick=()=>choose(k,b);aEl.appendChild(b)});
+let i=0,picked=[],moving=false;
+const level=v=>v>=70?"Equilíbrio Saudável":v>=40?"Atenção Moderada":"Sobrecarga Digital";
+function showFeedback(o){fb.className="quiz-feedback show "+CLS[o.status];fb.innerHTML='<i class="fa-solid '+ICON[o.status]+'"></i><span></span>';fb.querySelector("span").textContent=o.feedback}
+function mark(k){[...aEl.children].forEach((b,n)=>{b.classList.remove("chosen","good","mid","warn");if(n===k)b.classList.add("chosen",CLS[Q[i].opcoes[k].status])})}
+function render(){const q=Q[i];moving=false;num.textContent="Pergunta "+(i+1)+" de "+Q.length;bar.style.width=(i/Q.length*100)+"%";
+ pill.className="quiz-pillar qp-"+q.pilar;pill.innerHTML='<i class="fa-solid '+P[q.pilar].i+' ic-l"></i>'+P[q.pilar].n;qEl.textContent=q.pergunta;aEl.innerHTML="";fb.className="quiz-feedback";fb.innerHTML="";next.classList.remove("show");
+ q.opcoes.forEach((o,k)=>{const b=document.createElement("button");b.type="button";b.className="answer";const m=document.createElement("span");m.className="mark";m.textContent=o.letra;const s=document.createElement("span");s.textContent=o.texto;b.append(m,s);b.onclick=()=>choose(k);aEl.appendChild(b)});
  stage.classList.remove("leaving","entering");void stage.offsetWidth;stage.classList.add("entering")}
-function choose(k,btn){if(answered)return;answered=true;const [p,,o,good,tip]=Q[i],level=o===REV?2-k:k,tone=level===0?"good":level===1?"mid":"warn";risk[p]+=level;
- [...aEl.children].forEach(x=>x.classList.add("locked"));btn.classList.add("chosen",tone);
- fb.className="quiz-feedback show "+tone;fb.innerHTML='<i class="fa-solid '+(tone==="good"?"fa-circle-check":"fa-lightbulb")+'"></i><span></span>';fb.querySelector("span").textContent=level===0?good:tip;
- bar.style.width=((i+1)/Q.length*100)+"%";next.innerHTML=(i===Q.length-1?'Ver meu diagnóstico<i class="fa-solid fa-chart-pie ic-r"></i>':'Próxima pergunta<i class="fa-solid fa-arrow-right ic-r"></i>');next.classList.add("show")}
-next.onclick=()=>{if(!answered||moving)return;moving=true;stage.classList.remove("entering");stage.classList.add("leaving");setTimeout(()=>{i++;i<Q.length?render():result()},260)};
+function choose(k){if(moving)return;picked[i]=k;const o=Q[i].opcoes[k];mark(k);showFeedback(o);bar.style.width=((i+1)/Q.length*100)+"%";
+ next.innerHTML=(i===Q.length-1?'Ver meu diagnóstico<i class="fa-solid fa-chart-pie ic-r"></i>':'Próxima pergunta<i class="fa-solid fa-arrow-right ic-r"></i>');next.classList.add("show")}
+next.onclick=()=>{if(picked[i]===undefined||moving)return;moving=true;stage.classList.remove("entering");stage.classList.add("leaving");setTimeout(()=>{i++;i<Q.length?render():result()},260)};
+function scores(){const s={},m={};Q.forEach((q,n)=>{s[q.pilar]=(s[q.pilar]||0)+q.opcoes[picked[n]].pontos;m[q.pilar]=(m[q.pilar]||0)+2});const pct={};Object.keys(P).forEach(k=>pct[k]=Math.round(s[k]/m[k]*100));const total=Object.values(s).reduce((a,b)=>a+b,0),max=Object.values(m).reduce((a,b)=>a+b,0);return{pct,overall:Math.round(total/max*100)}}
+function summary(){const el=$("quizSummary");if(!el)return;let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
+ if(!d||typeof d.overall!=="number"){el.innerHTML='<h2><i class="fa-solid fa-clipboard-question ic-l c-mental"></i>Resultado do quiz</h2><p class="evo-hint">Você ainda não fez o quiz de hábitos digitais.</p><button type="button" class="btn" data-go="quiz">Fazer o quiz</button>';return}
+ el.innerHTML='<h2><i class="fa-solid fa-clipboard-question ic-l c-mental"></i>Resultado do quiz</h2><p><strong>'+d.overall+'%</strong> de equilíbrio geral · <strong>'+level(d.overall)+'</strong></p><p class="evo-hint">'+Object.keys(P).map(k=>P[k].n+": "+d[k]+"%").join(" · ")+' · feito em '+new Date(d.date).toLocaleDateString("pt-BR")+'</p><button type="button" class="btn" data-go="quiz">Refazer quiz</button>'}
 function result(){stage.style.display="none";pill.style.display="none";num.textContent="Diagnóstico final";bar.style.width="100%";
- const pct={},lvl=v=>v>=70?"Equilíbrio saudável":v>=40?"Em desenvolvimento":"Merece atenção";
- Object.keys(P).forEach(k=>{const max=Q.filter(q=>q[0]===k).length*2;pct[k]=Math.round((max-risk[k])/max*100)});
- const all=Math.round((pct.mental+pct.body+pct.social)/3),need=Object.keys(P).filter(k=>pct[k]<70).sort((a,b)=>pct[a]-pct[b]);
- const msg=all>=70?"Seu diagnóstico indica hábitos digitais bastante equilibrados. Continue observando como você se sente e mantenha as pausas.":all>=40?"Seu diagnóstico mostra um equilíbrio em desenvolvimento: alguns hábitos merecem pequenos ajustes, feitos aos poucos e sem culpa.":"Seu diagnóstico sugere que vale olhar com carinho para a sua rotina digital. Escolha uma mudança pequena para começar.";
+ const {pct,overall}=scores(),need=Object.keys(P).filter(k=>pct[k]<70).sort((a,b)=>pct[a]-pct[b]);
+ try{localStorage.setItem(KEY,JSON.stringify({date:new Date().toISOString(),overall,mental:pct.mental,body:pct.body,social:pct.social,level:level(overall)}))}catch(e){}
+ summary();
+ const msg=overall>=70?"Seu diagnóstico indica hábitos digitais bastante equilibrados. Continue observando como você se sente e mantenha as pausas.":overall>=40?"Seu diagnóstico mostra atenção moderada: alguns hábitos merecem pequenos ajustes, feitos aos poucos e sem culpa.":"Seu diagnóstico indica sobrecarga digital. Vale olhar com carinho para a sua rotina e escolher uma mudança pequena para começar.";
  res.className="quiz-result anim";
- res.innerHTML='<div class="qr-head"><strong>Seu diagnóstico personalizado</strong><div class="qr-score">'+all+'%</div><small>de equilíbrio geral</small></div><p>'+msg+'</p>'+Object.keys(P).map(k=>'<div class="pr"><div class="pr-top"><span><i class="fa-solid '+P[k].i+' ic-l"></i>'+P[k].n+'</span><span>'+pct[k]+'% <small>• '+lvl(pct[k])+'</small></span></div><div class="pr-track"><div class="pr-fill '+k+'" data-w="'+pct[k]+'"></div></div></div>').join("")+
+ res.innerHTML='<div class="qr-head"><strong>'+level(overall)+'</strong><div class="qr-score">'+overall+'%</div><small>de equilíbrio geral</small></div><p>'+msg+'</p>'+Object.keys(P).map(k=>'<div class="pr"><div class="pr-top"><span><i class="fa-solid '+P[k].i+' ic-l"></i>'+P[k].n+'</span><span>'+pct[k]+'% <small>• '+level(pct[k])+'</small></span></div><div class="pr-track"><div class="pr-fill '+k+'" data-w="'+pct[k]+'"></div></div></div>').join("")+
  '<div class="qr-focus"><strong><i class="fa-solid fa-seedling ic-l"></i>Recomendações para você no ConectBem</strong>'+(need.length?need.map(k=>'<div class="qr-rec"><p><strong>'+P[k].n+' · '+REC[k].t+':</strong> '+REC[k].d+'</p><button type="button" class="btn light" data-go="'+REC[k].go+'">'+REC[k].b+'<i class="fa-solid fa-arrow-right ic-r"></i></button></div>').join(""):'<p>Você está bem nos três pilares! Registre seus hábitos na Rotina para manter a constância.</p><button type="button" class="btn light" data-go="rotina">Ir para Rotina<i class="fa-solid fa-arrow-right ic-r"></i></button>')+'</div><p class="small-note" style="margin-top:14px">Este quiz é apenas uma ferramenta de reflexão e não uma avaliação médica.</p>';
  requestAnimationFrame(()=>requestAnimationFrame(()=>res.querySelectorAll(".pr-fill").forEach(f=>f.style.width=f.dataset.w+"%")));restart.style.display="inline-block"}
-restart.onclick=()=>{res.innerHTML="";res.className="";stage.style.display="";pill.style.display="";restart.style.display="none";i=0;risk={mental:0,body:0,social:0};render()};
-risk={mental:0,body:0,social:0};render();
+restart.onclick=()=>{res.innerHTML="";res.className="";stage.style.display="";pill.style.display="";restart.style.display="none";i=0;picked=[];render()};
+summary();render();
 })();
 </script>
 <script>
